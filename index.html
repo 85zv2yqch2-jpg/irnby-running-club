@@ -1,0 +1,1373 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#D0FF6C" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Трекер" />
+<title>Трекер марафона — IRNBY Running Club</title>
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Crect%20width='100'%20height='100'%20fill='%23D0FF6C'/%3E%3Ccircle%20cx='50'%20cy='50'%20r='22'%20fill='%23151515'/%3E%3Cpath%20d='M40%2050%20l7%207%20l14%20-15'%20stroke='%23D0FF6C'%20stroke-width='5'%20fill='none'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --lime: #D0FF6C;
+    --ink: #151515;
+    --card: #ffffff;
+    --ink-70: rgba(21,21,21,0.70);
+    --ink-50: rgba(21,21,21,0.50);
+    --ink-32: rgba(21,21,21,0.32);
+    --ink-16: rgba(21,21,21,0.16);
+    --ink-10: rgba(21,21,21,0.09);
+    --ink-06: rgba(21,21,21,0.055);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--lime);
+    color: var(--ink);
+    font-family: 'Manrope', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body { min-height: 100vh; }
+
+  /* generic input reset — fields live inside white pills */
+  input {
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    color: var(--ink);
+    background: transparent;
+    border: none;
+    outline: none;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+  input::placeholder { color: var(--ink-32); font-weight: 500; }
+  input { -webkit-tap-highlight-color: rgba(0,0,0,0); }
+  input::selection { background: var(--ink); color: var(--lime); }
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number] { -moz-appearance: textfield; }
+
+  /* date field: calm focus, no blue browser selection on the active segment */
+  .date-input { -webkit-user-select: none; user-select: none; cursor: pointer; }
+  .date-input::selection { background: transparent; }
+  .date-input::-moz-selection { background: transparent; }
+  .date-input::-webkit-datetime-edit-day-field:focus,
+  .date-input::-webkit-datetime-edit-month-field:focus,
+  .date-input::-webkit-datetime-edit-year-field:focus,
+  .date-input::-webkit-datetime-edit-text:focus {
+    background: transparent;
+    color: var(--ink);
+    outline: none;
+  }
+  .date-input::-webkit-calendar-picker-indicator { opacity: 0.4; cursor: pointer; transition: opacity .12s; }
+  .date-input:hover::-webkit-calendar-picker-indicator { opacity: 0.7; }
+
+  .meta-label { text-transform: uppercase; letter-spacing: 0.10em; font-weight: 600; }
+
+  ::selection { background: var(--ink); color: var(--lime); }
+
+  /* contenteditable goal/phrase */
+  [contenteditable] { outline: none; }
+  [contenteditable]:focus { background: rgba(255,255,255,0.55); border-radius: 6px; }
+  [contenteditable].empty:before {
+    content: attr(data-ph);
+    color: var(--ink-32);
+  }
+
+  button { font-family: inherit; cursor: pointer; }
+
+  #root { display: block; }
+
+  /* ───── app shell ───── */
+  .app { max-width: 1120px; margin: 0 auto; padding: 44px 28px 90px; }
+
+  /* ───── list row: 6-col grid on desktop, stacked card on mobile ───── */
+  .trow {
+    display: grid;
+    grid-template-columns: 34px minmax(140px,1.4fr) 132px 104px 116px minmax(160px,1.3fr) 30px;
+    gap: 12px; align-items: center;
+    background: var(--card); border-radius: 16px; padding: 8px 18px; min-height: 60px;
+  }
+  .row-del {
+    width: 28px; height: 28px; border-radius: 50%; border: none; background: transparent;
+    color: var(--ink-32); display: flex; align-items: center; justify-content: center;
+    opacity: 0.4; cursor: pointer; transition: opacity .12s, background .12s, color .12s;
+  }
+  .trow:hover .row-del { opacity: 1; }
+  .row-del:hover { background: var(--ink-06); color: var(--ink); opacity: 1; }
+  .crow {
+    display: grid;
+    grid-template-columns: minmax(160px,1.4fr) 140px 120px minmax(170px,1.2fr) 30px;
+    gap: 12px; align-items: center;
+    background: var(--card); border-radius: 16px; padding: 8px 18px; min-height: 60px;
+  }
+
+  /* ───── desktop: soft grey input zones (mirrors the mobile chips) ───── */
+  @media (min-width: 761px) {
+    .ta-date, .ta-km, .ta-time, .ta-rpe,
+    .ca-date, .ca-time, .ca-rpe {
+      background: var(--ink-06); border-radius: 10px; padding: 0 12px; min-height: 42px;
+      display: flex; align-items: center;
+      transition: background .12s, box-shadow .12s;
+    }
+    .ta-date:hover, .ta-km:hover, .ta-time:hover, .ta-rpe:hover,
+    .ca-date:hover, .ca-time:hover, .ca-rpe:hover { background: var(--ink-10); }
+    .ta-date:focus-within, .ta-km:focus-within, .ta-time:focus-within, .ta-rpe:focus-within,
+    .ca-date:focus-within, .ca-time:focus-within, .ca-rpe:focus-within {
+      background: var(--ink-10); box-shadow: inset 0 0 0 1.5px var(--ink-16);
+    }
+    /* keep the km group reading as one unit, with clear gap before time */
+    .ta-km { gap: 0; }
+  }
+
+  @media (max-width: 760px) {
+    .app { padding: 24px 15px 64px; }
+
+    .list-head, .cross-head { display: none !important; }
+
+    .trow {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px;
+    }
+    .ta-check { order: 1; flex: 0 0 auto; }
+    .ta-name  { order: 2; flex: 1 1 60%; min-width: 0; }
+    .ta-del   { order: 3; flex: 0 0 auto; margin-left: auto; }
+    .row-del  { opacity: 1 !important; }
+    .ta-date  { order: 4; flex: 1 1 34%; }
+    .ta-km    { order: 5; flex: 1 1 22%; }
+    .ta-time  { order: 6; flex: 1 1 28%; }
+    .ta-rpe   { order: 7; flex: 1 1 100%; }
+    .ta-date, .ta-km, .ta-time { background: var(--ink-06); border-radius: 11px; padding: 10px 14px; min-height: 46px; min-width: 0; display: flex; align-items: center; }
+    .ta-rpe { background: var(--ink-06); border-radius: 11px; padding: 12px 14px; }
+    .ta-rpe button { width: 100% !important; height: 30px !important; }
+    .ta-rpe > div > div:first-child { flex: 1 1 auto !important; }
+
+    .crow {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px;
+    }
+    .ca-label { order: 1; flex: 1 1 70%; min-width: 0; font-size: 17px; }
+    .ca-del   { order: 2; flex: 0 0 auto; margin-left: auto; }
+    .ca-date  { order: 3; flex: 1 1 48%; }
+    .ca-time  { order: 4; flex: 1 1 40%; }
+    .ca-rpe   { order: 5; flex: 1 1 100%; }
+    .ca-date, .ca-time { background: var(--ink-06); border-radius: 11px; padding: 10px 14px; min-height: 46px; min-width: 0; display: flex; align-items: center; }
+    .ca-rpe { background: var(--ink-06); border-radius: 11px; padding: 12px 14px; }
+    .ca-rpe button { width: 100% !important; height: 30px !important; }
+    .ca-rpe > div > div:first-child { flex: 1 1 auto !important; }
+  }
+
+  @media print {
+    .no-print { display: none !important; }
+  }
+
+  /* ───── “Тренировки марафона” head: title left, [PDF] + tabs right ───── */
+  .tm-head { display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; margin: 46px 0 22px; flex-wrap: wrap; }
+  .tm-title { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+  .tm-controls { display: flex; align-items: center; gap: 12px; }
+  .tm-switch { order: 2; display: inline-flex; }
+  .pdf-btn { order: 1; border: none; background: var(--ink); color: var(--lime);
+    border-radius: 999px; padding: 14px 22px; font-size: 14px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    white-space: nowrap; line-height: 1; transition: background .15s, opacity .15s, transform .1s; }
+  .pdf-btn:hover { background: #000; }
+  .pdf-btn:active { transform: scale(.98); }
+  .pdf-btn:disabled { opacity: 0.6; cursor: default; }
+  .pdf-btn svg { display: block; }
+  @keyframes pdfSpin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 760px) {
+    .tm-head { align-items: stretch; }
+    .tm-controls { width: 100%; flex-direction: column; align-items: stretch; gap: 10px; }
+    .tm-switch { order: 1; }
+    .pdf-btn { order: 2; width: 100%; }
+  }
+
+  /* ───── hero (variant 4) ───── */
+  .hero-main { display: flex; justify-content: space-between; align-items: center; gap: 32px; margin-top: 34px; }
+  .hero-title { margin: 0; font-size: clamp(46px, 8.4vw, 96px); font-weight: 700; line-height: 0.9;
+    letter-spacing: -0.03em; text-transform: uppercase; }
+  .hero-deco { display: flex; align-items: center; gap: 22px; flex: 0 0 auto; }
+  .hero-deco-line { width: 1.5px; background: var(--ink-32); align-self: stretch; min-height: 84px; }
+  .hero-deco-text { display: block; font-size: clamp(19px, 2.1vw, 30px); font-weight: 700;
+    line-height: 1.16; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(21,21,21,0.40); }
+  .hero-fields { display: flex; gap: 16px; margin-top: 30px; flex-wrap: wrap; }
+  .hero-date { display: flex; flex-direction: column; gap: 9px; flex: 1 1 240px; min-width: 200px; }
+  .hero-mood { display: flex; flex-direction: column; gap: 9px; flex: 2 1 380px; min-width: 240px; }
+  .hero-field-label { font-size: 12px; color: var(--ink-50); }
+  .hero-pill { background: var(--card); border-radius: 16px; min-height: 62px; padding: 0 20px;
+    display: flex; align-items: center; gap: 12px; min-width: 0; transition: box-shadow .12s; }
+  .hero-pill-mood { padding: 12px 20px; }
+  .hero-pill:focus-within { box-shadow: 0 0 0 1.5px var(--ink-16); }
+  .hero-shuffle { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; border: none; padding: 0;
+    background: var(--ink-06); display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: background .12s, transform .35s; }
+  .hero-shuffle:hover { background: var(--ink); transform: rotate(-180deg); }
+  .hero-shuffle:hover svg { stroke: var(--lime); }
+
+  /* ───── weeks: readable training rows ───── */
+  .wrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--ink-06);
+    border-radius: 14px; padding: 10px 12px; }
+  .wc-num { font-size: 14px; font-weight: 700; color: var(--ink-50); flex: 0 0 auto; min-width: 24px; }
+  .wc-km, .wc-time { background: var(--card); border-radius: 10px; height: 40px; padding: 0 12px;
+    display: flex; align-items: center; gap: 7px; min-width: 0; transition: box-shadow .12s; }
+  .wc-km { flex: 1 1 92px; }
+  .wc-time { flex: 1 1 80px; }
+  .wc-km:focus-within, .wc-time:focus-within { box-shadow: inset 0 0 0 1.5px var(--ink-16); }
+  .wc-cell-input { flex: 1 1 auto; min-width: 0; width: 100%; font-weight: 600; font-size: 15px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wc-unit { flex: 0 0 auto; color: var(--ink-32); font-weight: 600; font-size: 13px; }
+  .wc-del { flex: 0 0 auto; margin-left: auto; opacity: 1; }
+  .wc-rpe { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; }
+  .wc-total { font-size: 16px; font-weight: 700; max-width: 55%; min-width: 0; text-align: right;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  @media (max-width: 760px) {
+    .hero-deco { display: none; }
+    .hero-main { margin-top: 22px; }
+    .hero-title { font-size: clamp(40px, 13.5vw, 72px); }
+    .hero-fields { margin-top: 22px; }
+  }
+
+  #errBox { position: fixed; inset: 12px; z-index: 9999; background: var(--ink); color: var(--lime);
+    font: 600 15px/1.45 'Manrope', sans-serif; padding: 22px; border-radius: 16px; overflow: auto; display: none;
+    -webkit-overflow-scrolling: touch; }
+  #errBox b { display:block; font-size: 18px; margin-bottom: 8px; }
+  #installHint { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 50;
+    background: var(--ink); color: var(--lime); border-radius: 16px; padding: 14px 16px;
+    display: none; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; line-height: 1.35;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.22); }
+  #installHint.show { display: flex; }
+  #installHint button { margin-left: auto; flex: 0 0 auto; border: none; background: rgba(208,255,108,0.16);
+    color: var(--lime); border-radius: 999px; width: 30px; height: 30px; font-size: 18px; line-height: 1; }
+  @media (min-width: 761px) { #installHint { max-width: 420px; left: auto; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="errBox"></div>
+<div id="installHint"><span id="installText"></span><button id="installClose" aria-label="Закрыть">×</button></div>
+
+<script>
+(function () {
+  window.__fatal = function (e) {
+    var box = document.getElementById('errBox'); if (!box) return;
+    var root = document.getElementById('root'); if (root && root.children.length > 0) return;
+    var msg = (e && (e.stack || e.message)) ? (e.stack || e.message) : String(e || '');
+    box.innerHTML = '<b>Не удалось загрузить трекер</b>Обновите страницу — обычно это помогает.';
+    box.style.display = 'block';
+    try { console.error('[tracker] fatal:', msg); } catch (_) {}
+  };
+  window.addEventListener('error', function (ev) {
+    var m = (ev && ev.message) ? String(ev.message) : '';
+    var benign = !ev.filename || ev.lineno === 0 || /script error/i.test(m) || m === '';
+    if (benign) { try { console.warn('[tracker] ignored non-fatal error:', m || '(empty)'); } catch (_) {} return; }
+    try { console.warn('[tracker] error:', m, ev.filename + ':' + ev.lineno); } catch (_) {}
+  });
+  window.addEventListener('unhandledrejection', function (ev) {
+    try { console.warn('[tracker] promise rejection:', ev && ev.reason); } catch (_) {}
+  });
+})();
+</script>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" crossorigin="anonymous"></script>
+
+<script type="text/babel" data-presets="react">
+// tracker-core.jsx — IRNBY marathon tracker: state, calcs, shared components.
+// Exports everything to window for tracker-app.jsx (separate babel scope).
+
+const { useState, useEffect, useRef, useCallback } = React;
+
+/* ───────────────────────── plan model ───────────────────────── */
+// Weeks hold a dynamic list of trainings. Weeks are just numbered (no names).
+let _seq = 0;
+function uid() { return 'x' + Date.now().toString(36) + (_seq++).toString(36) + Math.random().toString(36).slice(2, 5); }
+function blankTraining() { return { id: uid(), done: false, date: '', km: '', time: '', rpe: 0 }; }
+function blankWeek(n = 3) { return { id: uid(), items: Array.from({ length: n }, blankTraining) }; }
+
+const MOTIVATIONS = [
+  'Не каждый день будет лёгким. Каждый — будет твоим.',
+  'Темп — дело наживное. Привычка — вот что решает.',
+  'Ты бежишь не от чего-то, а к себе — сильной.',
+  'Маленький шаг сегодня — это километр через месяц.',
+  'Тело запоминает каждое усилие. Не сомневайся в нём.',
+  'Медленно — это тоже движение вперёд.',
+];
+
+/* ───────────────────────── helpers ───────────────────────── */
+// parse "mm:ss" | "h:mm:ss" | "45" (minutes) → seconds, else null
+function parseTime(str) {
+  if (!str) return null;
+  const s = String(str).trim().replace(',', '.');
+  if (!s) return null;
+  if (s.indexOf(':') === -1) {
+    const m = parseFloat(s);
+    return isNaN(m) ? null : Math.round(m * 60);
+  }
+  const parts = s.split(':').map((p) => parseInt(p, 10));
+  if (parts.some((p) => isNaN(p))) return null;
+  let sec = 0;
+  for (const p of parts) sec = sec * 60 + p;
+  return sec;
+}
+// seconds → "h:mm:ss" or "mm:ss"
+function fmtDuration(sec) {
+  if (sec == null || !isFinite(sec)) return '—';
+  sec = Math.round(sec);
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+// seconds per km → "m:ss"
+function fmtPace(secPerKm) {
+  if (secPerKm == null || !isFinite(secPerKm) || secPerKm <= 0) return '—';
+  const m = Math.floor(secPerKm / 60);
+  const s = Math.round(secPerKm % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+function num(v) { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; }
+
+function daysBetween(fromISO, toISO) {
+  if (!toISO) return null;
+  const from = fromISO ? new Date(fromISO) : new Date();
+  const to = new Date(toISO);
+  if (isNaN(to)) return null;
+  const ms = to.setHours(0,0,0,0) - new Date(from).setHours(0,0,0,0);
+  return Math.round(ms / 86400000);
+}
+function todayISO() { return new Date().toISOString().slice(0, 10); }
+function fmtDateRu(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  return d.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long' });
+}
+
+/* ───────────────────────── state hook ───────────────────────── */
+const STORE_KEY = 'irnby-marathon-tracker-v2';
+
+function blankActivity() { return { id: uid(), label: '', date: '', time: '', rpe: 0 }; }
+function blankActivities() { return [blankActivity(), blankActivity(), blankActivity()]; }
+const DEFAULT_STATE = {
+  layout: 'list',
+  goalDist: '10 км',
+  startDate: '',
+  raceDate: '',
+  motivation: MOTIVATIONS[0],
+  weeks: [blankWeek(3), blankWeek(3), blankWeek(3), blankWeek(3)],
+  activities: blankActivities(),
+};
+
+function useTracker() {
+  const [state, setState] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      if (saved && Array.isArray(saved.weeks)) {
+        const activities = Array.isArray(saved.activities) ? saved.activities
+          : (Array.isArray(saved.crosses) ? saved.crosses.map((c) => ({ id: uid(), label: c.label || '', date: c.date || '', time: c.time || '', rpe: 0 }))
+          : blankActivities());
+        return { ...DEFAULT_STATE, ...saved, activities, startDate: saved.startDate || todayISO(), raceDate: saved.raceDate || todayISO() };
+      }
+    } catch (e) {}
+    // First run: prefill the date fields with today so they aren't empty/confusing
+    // (iOS Safari does not render placeholders on <input type=date>).
+    return { ...DEFAULT_STATE, startDate: todayISO(), raceDate: todayISO() };
+  });
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+    }, 200);
+    return () => clearTimeout(t);
+  }, [state]);
+
+  const set = useCallback((patch) => setState((s) => ({ ...s, ...patch })), []);
+
+  const setTraining = useCallback((weekId, trainId, patch) => setState((s) => ({
+    ...s,
+    weeks: s.weeks.map((w) => w.id !== weekId ? w : {
+      ...w, items: w.items.map((t) => t.id !== trainId ? t : { ...t, ...patch }),
+    }),
+  })), []);
+  const addTraining = useCallback((weekId) => setState((s) => ({
+    ...s, weeks: s.weeks.map((w) => w.id !== weekId ? w : { ...w, items: [...w.items, blankTraining()] }),
+  })), []);
+  const removeTraining = useCallback((weekId, trainId) => setState((s) => ({
+    ...s, weeks: s.weeks.map((w) => w.id !== weekId ? w : { ...w, items: w.items.filter((t) => t.id !== trainId) }),
+  })), []);
+  const addWeek = useCallback(() => setState((s) => ({ ...s, weeks: [...s.weeks, blankWeek(3)] })), []);
+  const removeWeek = useCallback((weekId) => setState((s) => {
+    const w = s.weeks.find((x) => x.id === weekId);
+    const hasData = w && w.items.some((t) => t.done || t.km || t.time || t.date || t.rpe);
+    if (hasData && !confirm('Удалить эту неделю вместе со всеми её тренировками?')) return s;
+    return { ...s, weeks: s.weeks.filter((x) => x.id !== weekId) };
+  }), []);
+
+  const setActivity = useCallback((i, patch) => setState((s) => {
+    const activities = s.activities.slice();
+    activities[i] = { ...activities[i], ...patch };
+    return { ...s, activities };
+  }), []);
+  const addActivity = useCallback(() => setState((s) => ({
+    ...s, activities: [...s.activities, blankActivity()],
+  })), []);
+  const removeActivity = useCallback((i) => setState((s) => ({
+    ...s, activities: s.activities.filter((_, idx) => idx !== i),
+  })), []);
+  const reset = useCallback(() => {
+    if (confirm('Очистить весь прогресс трекера? Это действие нельзя отменить.')) {
+      setState({ ...DEFAULT_STATE, weeks: [blankWeek(3), blankWeek(3), blankWeek(3), blankWeek(3)], activities: blankActivities() });
+    }
+  }, []);
+
+  return { state, set, setTraining, addTraining, removeTraining, addWeek, removeWeek, setActivity, addActivity, removeActivity, reset };
+}
+
+/* ───────────────────────── derived stats ───────────────────────── */
+function computeStats(state) {
+  let total = 0, doneCount = 0, totalKm = 0, totalSec = 0, kmWithTime = 0, rpeSum = 0, rpeN = 0;
+  for (const w of state.weeks) for (const t of w.items) {
+    total++;
+    if (t.done) doneCount++;
+    const km = num(t.km);
+    const sec = parseTime(t.time);
+    if (km) totalKm += km;
+    if (sec) totalSec += sec;
+    if (km && sec) kmWithTime += km;
+    if (t.rpe) { rpeSum += t.rpe; rpeN++; }
+  }
+  const avgPace = kmWithTime > 0 ? totalSec / kmWithTime : null;
+  return {
+    total,
+    doneCount,
+    totalKm: Math.round(totalKm * 10) / 10,
+    totalSec,
+    avgPace,
+    avgRpe: rpeN ? Math.round((rpeSum / rpeN) * 10) / 10 : null,
+    pct: total ? Math.round((doneCount / total) * 100) : 0,
+  };
+}
+
+/* ───────────────────────── primitives ───────────────────────── */
+
+// White pill wrapper for a field
+function Pill({ children, style, onClick }) {
+  return (
+    <div onClick={onClick} style={{
+      background: 'var(--card)', borderRadius: 999, display: 'flex', alignItems: 'center',
+      height: 44, padding: '0 16px', ...style,
+    }}>{children}</div>
+  );
+}
+
+// Custom checkbox — ink ring → filled ink w/ lime check
+function Check({ checked, onChange, size = 30 }) {
+  return (
+    <button onClick={() => onChange(!checked)} aria-pressed={checked} title={checked ? 'Выполнено' : 'Отметить выполненной'}
+      style={{
+        width: size, height: size, flex: `0 0 ${size}px`, borderRadius: '50%', padding: 0,
+        border: checked ? 'none' : '2px solid var(--ink-16)',
+        background: checked ? 'var(--ink)' : 'transparent',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        transition: 'background .15s, border-color .15s, transform .1s',
+      }}
+      onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(.9)')}
+      onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
+      onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}>
+      {checked && (
+        <svg width={size * 0.5} height={size * 0.5} viewBox="0 0 16 16" fill="none"
+          stroke="var(--lime)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M3 8.5l3.2 3.2L13 4.5" />
+        </svg>
+      )}
+    </button>
+  );
+}
+
+// RPE selector — 10 segments, click to set effort 1..10. Click active value to clear.
+const RPE_ZONES = [
+  { max: 3, label: 'легко' },
+  { max: 6, label: 'средне' },
+  { max: 8, label: 'тяжело' },
+  { max: 10, label: 'максимум' },
+];
+function rpeLabel(v) { if (!v) return ''; return (RPE_ZONES.find((z) => v <= z.max) || {}).label || ''; }
+function rpeColor(v) {
+  // harmonious oklch ramp: green→amber→red, equal chroma/lightness
+  if (!v) return 'var(--ink-16)';
+  if (v <= 3) return 'oklch(0.62 0.16 150)';
+  if (v <= 6) return 'oklch(0.62 0.16 95)';
+  if (v <= 8) return 'oklch(0.62 0.16 55)';
+  return 'oklch(0.58 0.18 25)';
+}
+function RPE({ value, onChange, compact = false }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%' }}>
+      <div style={{ display: 'flex', gap: 3, flex: '0 0 auto' }}>
+        {Array.from({ length: 10 }, (_, i) => {
+          const v = i + 1;
+          const on = value >= v;
+          return (
+            <button key={v} title={`RPE ${v}`} onClick={() => onChange(value === v ? 0 : v)}
+              style={{
+                width: compact ? 7 : 9, height: compact ? 16 : 20, padding: 0, border: 'none',
+                borderRadius: 2, background: on ? rpeColor(value) : 'var(--ink-10)',
+                transition: 'background .12s, height .12s',
+              }} />
+          );
+        })}
+      </div>
+      {!compact && (
+        <span style={{ fontSize: 13, fontWeight: 600, color: value ? 'var(--ink-70)' : 'var(--ink-32)',
+          minWidth: 78, whiteSpace: 'nowrap' }}>
+          {value ? `${value} · ${rpeLabel(value)}` : 'самочувствие'}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// Inline editable text (goal, motivation)
+function Editable({ value, onChange, placeholder, style, tag = 'span' }) {
+  const ref = useRef(null);
+  const T = tag;
+  useEffect(() => {
+    if (ref.current && ref.current.textContent !== value) ref.current.textContent = value || '';
+  }, [value]);
+  const sync = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.classList.toggle('empty', !el.textContent.trim());
+  };
+  return (
+    <T ref={ref} contentEditable suppressContentEditableWarning data-ph={placeholder}
+      className={!value ? 'empty' : ''}
+      onInput={sync}
+      onBlur={(e) => onChange(e.currentTarget.textContent.trim())}
+      onKeyDown={(e) => { if (e.key === 'Enter' && tag !== 'div') { e.preventDefault(); e.currentTarget.blur(); } }}
+      style={{ cursor: 'text', ...style }} />
+  );
+}
+
+// Field inside a pill: label above (optional) + input
+function Field({ value, onChange, placeholder, type = 'text', suffix, align = 'left', inputMode, maxLength }) {
+  const justify = suffix ? 'center' : (align === 'center' ? 'center' : 'flex-start');
+  return (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, width: '100%', minWidth: 0, justifyContent: justify }}>
+      <input type={type} inputMode={inputMode} value={value} placeholder={placeholder} maxLength={maxLength}
+        onChange={(e) => onChange(e.target.value)}
+        style={{ textAlign: suffix ? 'right' : align, width: suffix ? '3.2em' : '100%', flex: suffix ? '0 0 auto' : '1 1 auto',
+          fontWeight: 600, fontSize: 16, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }} />
+      {suffix && <span style={{ color: 'var(--ink-32)', fontWeight: 600, fontSize: 13, flex: '0 0 auto' }}>{suffix}</span>}
+    </div>
+  );
+}
+
+// Date field with a visible "Выбрать дату" hint when empty.
+// iOS Safari does not render placeholders on <input type=date>; the overlay
+// makes empty date pickers clearly tappable without faking a value.
+function DateField({ value, onChange, fontSize = 14, placeholder = 'Выбрать дату' }) {
+  return (
+    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: '100%', minWidth: 0 }}>
+      <input type="date" value={value || ''} onChange={(e) => onChange(e.target.value)}
+        className="date-input"
+        style={{ fontWeight: 600, fontSize, colorScheme: 'light', background: 'transparent',
+          color: value ? 'var(--ink)' : 'transparent', width: '100%', minWidth: 0,
+          WebkitUserSelect: 'none', userSelect: 'none' }} />
+      {!value && (
+        <span style={{ position: 'absolute', left: 0, top: '50%', transform: 'translateY(-50%)',
+          pointerEvents: 'none', WebkitUserSelect: 'none', userSelect: 'none',
+          color: 'var(--ink-32)', fontWeight: 600, fontSize, whiteSpace: 'nowrap' }}>
+          {placeholder}
+        </span>
+      )}
+    </div>
+  );
+}
+
+Object.assign(window, {
+  React, MOTIVATIONS,
+  parseTime, fmtDuration, fmtPace, num, daysBetween, todayISO, fmtDateRu,
+  useTracker, computeStats,
+  Pill, Check, RPE, rpeLabel, rpeColor, Editable, Field, DateField,
+});
+
+
+/* ===== app ===== */
+// tracker-app.jsx — header, summary, 3 layouts (dynamic weeks/trainings), crosses, mount.
+
+const round1 = (x) => Math.round(x * 10) / 10;
+
+/* ───────────── top + bottom meta strips ───────────── */
+function MetaRow({ children, style }) {
+  return (
+    <div className="meta-label" style={{ display: 'flex', justifyContent: 'space-between',
+      fontSize: 13, color: 'var(--ink-32)', ...style }}>{children}</div>
+  );
+}
+
+/* ───────────── small buttons ───────────── */
+function AddBtn({ onClick, children, small }) {
+  return (
+    <button onClick={onClick} className="no-print"
+      style={{ border: '1.5px solid var(--ink-16)', background: 'transparent', color: 'var(--ink)',
+        borderRadius: 999, padding: small ? '7px 13px' : '9px 16px', fontSize: small ? 13 : 14, fontWeight: 700,
+        display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', transition: 'background .12s, border-color .12s' }}
+      onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--ink)'; e.currentTarget.style.color = 'var(--lime)'; e.currentTarget.style.borderColor = 'var(--ink)'; }}
+      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--ink)'; e.currentTarget.style.borderColor = 'var(--ink-16)'; }}>
+      <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M7 2v10M2 7h10"/></svg>
+      {children}
+    </button>
+  );
+}
+function IconX({ onClick, disabled, title, className }) {
+  return (
+    <button onClick={onClick} disabled={disabled} title={title || 'Удалить'} className={'no-print ' + (className || '')}
+      style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: '50%', border: 'none', background: 'transparent',
+        color: 'var(--ink-32)', opacity: disabled ? 0.25 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        transition: 'background .12s, color .12s' }}
+      onMouseEnter={(e) => { if (!disabled) { e.currentTarget.style.background = 'var(--ink-06)'; e.currentTarget.style.color = 'var(--ink)'; } }}
+      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--ink-32)'; }}>
+      <svg width="14" height="14" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3l9 9M12 3l-9 9"/></svg>
+    </button>
+  );
+}
+
+/* ───────────── header (variant 4) ───────────── */
+function Header({ state, set }) {
+  const shuffle = () => {
+    const others = MOTIVATIONS.filter((m) => m !== state.motivation);
+    set({ motivation: others[Math.floor(Math.random() * others.length)] });
+  };
+
+  return (
+    <header>
+      <MetaRow><span>Challenge · 2026</span><span>IRNBY Running Club</span></MetaRow>
+
+      <div className="hero-main">
+        <h1 className="hero-title">трекер<br/>тренировок</h1>
+        <div className="hero-deco" aria-hidden="true">
+          <span className="hero-deco-line"></span>
+          <span className="hero-deco-text">беговой<br/>марафон</span>
+        </div>
+      </div>
+
+      <div className="hero-fields">
+        <label className="hero-date">
+          <span className="meta-label hero-field-label">Старт марафона</span>
+          <div className="hero-pill">
+            <DateField value={state.raceDate} onChange={(v) => set({ raceDate: v })} fontSize={18} placeholder="Выбрать дату" />
+          </div>
+        </label>
+        <div className="hero-mood">
+          <span className="meta-label hero-field-label">Настрой на сегодня</span>
+          <div className="hero-pill hero-pill-mood">
+            <Editable tag="div" value={state.motivation} onChange={(v) => set({ motivation: v })}
+              placeholder="своя фраза…"
+              style={{ fontSize: 18, fontWeight: 600, fontStyle: 'italic', lineHeight: 1.3, flex: 1, minWidth: 0 }} />
+            <button onClick={shuffle} title="Другая фраза" className="no-print hero-shuffle">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ink-70)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ display: 'block', transition: 'stroke .12s' }}>
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <path d="M21 3v4.5h-4.5" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}
+function pluralDays(n) {
+  const a = Math.abs(n) % 100, b = a % 10;
+  if (a > 10 && a < 20) return 'дней';
+  if (b > 1 && b < 5) return 'дня';
+  if (b === 1) return 'день';
+  return 'дней';
+}
+
+/* ───────────── summary bar ───────────── */
+function StatTile({ label, children, wide, dark }) {
+  return (
+    <div style={{ background: dark ? 'var(--ink)' : 'var(--card)', color: dark ? 'var(--lime)' : 'var(--ink)',
+      borderRadius: 18, padding: '20px 22px', flex: wide ? '1.5 1 0' : '1 1 0', minWidth: 150, maxWidth: '100%', overflow: 'hidden' }}>
+      <span className="meta-label" style={{ fontSize: 11, color: dark ? 'rgba(208,255,108,0.6)' : 'var(--ink-50)' }}>{label}</span>
+      <div style={{ marginTop: 10, minWidth: 0 }}>{children}</div>
+    </div>
+  );
+}
+function Summary({ stats }) {
+  return (
+    <section style={{ display: 'flex', gap: 14, marginTop: 40, flexWrap: 'wrap' }}>
+      <StatTile label="Прогресс" wide dark>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+          <span style={{ fontSize: 40, fontWeight: 700, lineHeight: 1 }}>{stats.doneCount}</span>
+          <span style={{ fontSize: 20, fontWeight: 600, color: 'rgba(208,255,108,0.6)' }}>/ {stats.total}</span>
+          <span style={{ marginLeft: 'auto', fontSize: 15, fontWeight: 600, color: 'rgba(208,255,108,0.7)' }}>{stats.pct}%</span>
+        </div>
+        <div style={{ height: 8, background: 'rgba(208,255,108,0.18)', borderRadius: 99, marginTop: 14, overflow: 'hidden' }}>
+          <div style={{ height: '100%', width: `${stats.pct}%`, background: 'var(--lime)', borderRadius: 99, transition: 'width .4s cubic-bezier(.2,.7,.3,1)' }} />
+        </div>
+      </StatTile>
+      <StatTile label="Дистанция"><Big value={stats.totalKm || '0'} unit="км" /></StatTile>
+      <StatTile label="Средний темп"><Big value={fmtPace(stats.avgPace)} unit="/км" /></StatTile>
+      <StatTile label="Общее время"><Big value={fmtDuration(stats.totalSec || 0)} /></StatTile>
+    </section>
+  );
+}
+function Big({ value, unit }) {
+  const v = String(value);
+  const fs = v.length > 10 ? 22 : v.length > 7 ? 28 : 38;
+  return (
+    <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0, maxWidth: '100%' }}>
+      <span style={{ fontSize: fs, fontWeight: 700, lineHeight: 1, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums',
+        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{value}</span>
+      {unit && <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-32)', flex: '0 0 auto' }}>{unit}</span>}
+    </div>
+  );
+}
+
+/* ───────────── layout switch ───────────── */
+const LAYOUTS = [
+  { id: 'list', label: 'Список' },
+  { id: 'weeks', label: 'Недели' },
+  { id: 'dash', label: 'Дашборд' },
+];
+function LayoutSwitch({ value, onChange }) {
+  return (
+    <div className="no-print" style={{ display: 'inline-flex', background: 'var(--card)', borderRadius: 999, padding: 5, gap: 2 }}>
+      {LAYOUTS.map((l) => (
+        <button key={l.id} onClick={() => onChange(l.id)}
+          style={{ border: 'none', borderRadius: 999, padding: '9px 20px', fontSize: 14, fontWeight: 700,
+            background: value === l.id ? 'var(--ink)' : 'transparent',
+            color: value === l.id ? 'var(--lime)' : 'var(--ink-50)', transition: 'background .15s, color .15s' }}>
+          {l.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* helper: per-week starting global number */
+function weekStartNums(weeks) {
+  const out = []; let n = 0;
+  for (const w of weeks) { out.push(n + 1); n += w.items.length; }
+  return out;
+}
+
+/* ───────────── LIST layout ───────────── */
+const LIST_COLS = '34px minmax(140px,1.4fr) 132px 104px 116px minmax(160px,1.3fr) 30px';
+function ListHead() {
+  return (
+    <div className="meta-label list-head" style={{ display: 'grid', gridTemplateColumns: LIST_COLS, gap: 12,
+      alignItems: 'center', padding: '0 18px 10px', fontSize: 11, color: 'var(--ink-32)' }}>
+      <span></span><span>Тренировка</span><span>Дата</span><span>Дистанция</span><span>Время</span><span>Самочувствие (RPE)</span><span></span>
+    </div>
+  );
+}
+function ListRow({ num, weekId, t, setTraining, onRemove }) {
+  return (
+    <div className="trow">
+      <div className="ta-check"><Check checked={t.done} onChange={(v) => setTraining(weekId, t.id, { done: v })} /></div>
+      <div className="ta-name" style={{ minWidth: 0 }}>
+        <div style={{ fontSize: 17, fontWeight: 700 }}>Тренировка {num}</div>
+      </div>
+      <div className="ta-date">
+        <DateField value={t.date} onChange={(v) => setTraining(weekId, t.id, { date: v })} placeholder="Выбрать" />
+      </div>
+      <div className="ta-km"><Field value={t.km} onChange={(v) => setTraining(weekId, t.id, { km: v })} placeholder="0" suffix="км" inputMode="decimal" /></div>
+      <div className="ta-time"><Field value={t.time} onChange={(v) => setTraining(weekId, t.id, { time: v })} placeholder="0:00" align="left" /></div>
+      <div className="ta-rpe"><RPE value={t.rpe} onChange={(v) => setTraining(weekId, t.id, { rpe: v })} /></div>
+      <div className="ta-del"><button className="row-del no-print" title="Удалить тренировку" onClick={onRemove}>
+        <svg width="14" height="14" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3l9 9M12 3l-9 9"/></svg>
+      </button></div>
+    </div>
+  );
+}
+function WeekHeader({ index, km, onAdd, onRemove, canRemove }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+      padding: '22px 18px 8px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 14 }}>
+        <span className="meta-label" style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap' }}>Неделя {index + 1}</span>
+        {km > 0 && <span className="meta-label" style={{ fontSize: 11, color: 'var(--ink-50)' }}>{round1(km)} км</span>}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <AddBtn onClick={onAdd} small>тренировка</AddBtn>
+        <IconX onClick={onRemove} disabled={!canRemove} title="Удалить неделю" />
+      </div>
+    </div>
+  );
+}
+function ListLayout({ state, setTraining, addTraining, removeTraining, addWeek, removeWeek }) {
+  const starts = weekStartNums(state.weeks);
+  return (
+    <div>
+      <ListHead />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {state.weeks.map((w, wi) => {
+          const km = w.items.reduce((s, t) => s + (num(t.km) || 0), 0);
+          return (
+            <React.Fragment key={w.id}>
+              <WeekHeader index={wi} km={km} onAdd={() => addTraining(w.id)} onRemove={() => removeWeek(w.id)} canRemove={state.weeks.length > 1} />
+              {w.items.map((t, ti) => (
+                <ListRow key={t.id} num={starts[wi] + ti} weekId={w.id} t={t} setTraining={setTraining} onRemove={() => removeTraining(w.id, t.id)} />
+              ))}
+              {w.items.length === 0 && (
+                <div style={{ background: 'var(--card)', borderRadius: 16, padding: '16px 18px', fontSize: 14,
+                  color: 'var(--ink-32)', fontWeight: 600 }}>В этой неделе пока нет тренировок — добавь первую ↑</div>
+              )}
+            </React.Fragment>
+          );
+        })}
+        <button onClick={addWeek} className="no-print" style={addWeekStyle}
+          onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--ink)'; e.currentTarget.style.color = 'var(--ink)'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--ink-16)'; e.currentTarget.style.color = 'var(--ink-50)'; }}>
+          <svg width="15" height="15" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M7 2v10M2 7h10"/></svg>
+          Добавить неделю
+        </button>
+      </div>
+    </div>
+  );
+}
+const addWeekStyle = {
+  marginTop: 8, width: '100%', border: '1.5px dashed var(--ink-16)', background: 'transparent',
+  color: 'var(--ink-50)', borderRadius: 16, padding: '16px', fontSize: 15, fontWeight: 700,
+  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, transition: 'border-color .12s, color .12s',
+};
+
+/* ───────────── WEEKS layout ───────────── */
+function WeekCard({ index, week, startNum, state, setTraining, addTraining, removeTraining, removeWeek }) {
+  const ids = week.items;
+  const done = ids.filter((t) => t.done).length;
+  const km = ids.reduce((s, t) => s + (num(t.km) || 0), 0);
+  return (
+    <div style={{ background: 'var(--card)', borderRadius: 22, padding: 22, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>Неделя {index + 1}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span className="meta-label" style={{ fontSize: 11, color: ids.length && done === ids.length ? 'var(--ink)' : 'var(--ink-32)',
+            background: ids.length && done === ids.length ? 'var(--lime)' : 'var(--ink-06)', borderRadius: 99, padding: '5px 11px', whiteSpace: 'nowrap' }}>
+            {done}/{ids.length}
+          </span>
+          <IconX onClick={() => removeWeek(week.id)} disabled={state.weeks.length <= 1} title="Удалить неделю" />
+        </div>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {ids.map((t, ti) => (
+          <div key={t.id} className="wrow">
+            <Check checked={t.done} onChange={(v) => setTraining(week.id, t.id, { done: v })} size={26} />
+            <span className="wc-num">#{startNum + ti}</span>
+            <div className="wc-km">
+              <input className="wc-cell-input" value={t.km} inputMode="decimal" maxLength={6} placeholder="0"
+                onChange={(e) => setTraining(week.id, t.id, { km: e.target.value })} style={{ textAlign: 'right' }} />
+              <span className="wc-unit">км</span>
+            </div>
+            <div className="wc-time">
+              <input className="wc-cell-input" value={t.time} inputMode="numeric" maxLength={8} placeholder="0:00"
+                onChange={(e) => setTraining(week.id, t.id, { time: e.target.value })} />
+            </div>
+            <IconX onClick={() => removeTraining(week.id, t.id)} title="Удалить тренировку" className="wc-del" />
+            <div className="wc-rpe"><RPE value={t.rpe} onChange={(v) => setTraining(week.id, t.id, { rpe: v })} /></div>
+          </div>
+        ))}
+        {ids.length === 0 && <div style={{ fontSize: 13, color: 'var(--ink-32)', fontWeight: 600, padding: '4px 2px' }}>Пока пусто</div>}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2, gap: 10 }}>
+        <AddBtn onClick={() => addTraining(week.id)} small>тренировка</AddBtn>
+        <span className="wc-total">{round1(km)} <span style={{ fontSize: 12, color: 'var(--ink-32)' }}>км</span></span>
+      </div>
+    </div>
+  );
+}
+function WeeksLayout({ state, setTraining, addTraining, removeTraining, addWeek, removeWeek }) {
+  const starts = weekStartNums(state.weeks);
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(330px, 1fr))', gap: 16 }}>
+      {state.weeks.map((w, wi) => (
+        <WeekCard key={w.id} index={wi} week={w} startNum={starts[wi]} state={state}
+          setTraining={setTraining} addTraining={addTraining} removeTraining={removeTraining} removeWeek={removeWeek} />
+      ))}
+      <button onClick={addWeek} className="no-print" style={{ ...addWeekStyle, marginTop: 0, minHeight: 120, borderRadius: 22 }}
+        onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--ink)'; e.currentTarget.style.color = 'var(--ink)'; }}
+        onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--ink-16)'; e.currentTarget.style.color = 'var(--ink-50)'; }}>
+        <svg width="15" height="15" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M7 2v10M2 7h10"/></svg>
+        Добавить неделю
+      </button>
+    </div>
+  );
+}
+
+/* ───────────── DASH layout ───────────── */
+function Ring({ pct, size = 132 }) {
+  const r = (size - 16) / 2, c = 2 * Math.PI * r;
+  return (
+    <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="rgba(208,255,108,0.18)" strokeWidth="14" />
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="var(--lime)" strokeWidth="14" strokeLinecap="round"
+        strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} style={{ transition: 'stroke-dashoffset .5s cubic-bezier(.2,.7,.3,1)' }} />
+    </svg>
+  );
+}
+function DashRow({ num, weekId, t, setTraining }) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '26px 1fr 64px 70px', gap: 10, alignItems: 'center',
+      background: 'var(--card)', borderRadius: 12, padding: '7px 14px', minHeight: 48 }}>
+      <Check checked={t.done} onChange={(v) => setTraining(weekId, t.id, { done: v })} size={24} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+        <span style={{ fontSize: 14, fontWeight: 700, flex: '0 0 auto' }}>#{num}</span>
+        <RPE value={t.rpe} onChange={(v) => setTraining(weekId, t.id, { rpe: v })} compact />
+      </div>
+      <input value={t.km} onChange={(e) => setTraining(weekId, t.id, { km: e.target.value })} placeholder="км" inputMode="decimal"
+        style={{ fontWeight: 700, fontSize: 14, textAlign: 'right', color: t.km ? 'var(--ink)' : 'var(--ink-32)' }} />
+      <input value={t.time} onChange={(e) => setTraining(weekId, t.id, { time: e.target.value })} placeholder="0:00"
+        style={{ fontWeight: 700, fontSize: 14, textAlign: 'right', color: t.time ? 'var(--ink)' : 'var(--ink-32)' }} />
+    </div>
+  );
+}
+function DashLayout({ state, setTraining, stats }) {
+  const flat = [];
+  state.weeks.forEach((w) => w.items.forEach((t) => flat.push({ t, weekId: w.id })));
+  const half = Math.ceil(flat.length / 2) || 0;
+  const cols = [[], []];
+  flat.forEach((e, i) => cols[i < half ? 0 : 1].push(
+    <DashRow key={e.t.id} num={i + 1} weekId={e.weekId} t={e.t} setTraining={setTraining} />));
+  return (
+    <div>
+      <div style={{ background: 'var(--ink)', color: 'var(--lime)', borderRadius: 24, padding: 30,
+        display: 'flex', alignItems: 'center', gap: 36, flexWrap: 'wrap', marginBottom: 20 }}>
+        <div style={{ position: 'relative', flex: '0 0 auto' }}>
+          <Ring pct={stats.pct} />
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
+            alignItems: 'center', justifyContent: 'center' }}>
+            <span style={{ fontSize: 30, fontWeight: 700, lineHeight: 1 }}>{stats.pct}%</span>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(208,255,108,0.6)' }}>{stats.doneCount}/{stats.total}</span>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 40, flexWrap: 'wrap', flex: 1 }}>
+          <DashMetric label="Дистанция" value={stats.totalKm || '0'} unit="км" />
+          <DashMetric label="Средний темп" value={fmtPace(stats.avgPace)} unit="/км" />
+          <DashMetric label="Общее время" value={fmtDuration(stats.totalSec || 0)} />
+          <DashMetric label="Средний RPE" value={stats.avgRpe != null ? stats.avgRpe : '—'} />
+        </div>
+      </div>
+      {flat.length === 0 ? (
+        <div style={{ background: 'var(--card)', borderRadius: 16, padding: '22px', fontSize: 15, fontWeight: 600, color: 'var(--ink-32)' }}>
+          Тренировок пока нет. Добавь их в раскладке «Список» или «Недели».
+        </div>
+      ) : (
+        <>
+          <div className="meta-label" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14,
+            fontSize: 11, color: 'var(--ink-32)', padding: '0 14px 8px' }}>
+            <span>Тренировки 1–{half}</span><span>{half < flat.length ? `${half + 1}–${flat.length}` : ''}</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>{cols[0]}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>{cols[1]}</div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+function DashMetric({ label, value, unit }) {
+  const fs = String(value).length > 9 ? 22 : 30;
+  return (
+    <div style={{ minWidth: 0, maxWidth: '100%' }}>
+      <span className="meta-label" style={{ fontSize: 11, color: 'rgba(208,255,108,0.55)' }}>{label}</span>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, marginTop: 6, minWidth: 0 }}>
+        <span style={{ fontSize: fs, fontWeight: 700, lineHeight: 1, fontVariantNumeric: 'tabular-nums',
+          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{value}</span>
+        {unit && <span style={{ fontSize: 13, fontWeight: 600, color: 'rgba(208,255,108,0.5)', flex: '0 0 auto' }}>{unit}</span>}
+      </div>
+    </div>
+  );
+}
+
+/* ───────────── activities (стретчинг, ОФП, плавание…) ───────────── */
+function ActivityRow({ i, a, setActivity, removeActivity, canRemove }) {
+  return (
+    <div className="crow">
+      <div className="ca-label"><Editable value={a.label} onChange={(v) => setActivity(i, { label: v })} placeholder="Например: растяжка"
+        style={{ fontSize: 16, fontWeight: 700 }} /></div>
+      <div className="ca-date"><DateField value={a.date} onChange={(v) => setActivity(i, { date: v })} placeholder="Выбрать" /></div>
+      <div className="ca-time"><Field value={a.time} onChange={(v) => setActivity(i, { time: v })} placeholder="0:00" /></div>
+      <div className="ca-rpe"><RPE value={a.rpe} onChange={(v) => setActivity(i, { rpe: v })} /></div>
+      <button onClick={() => removeActivity(i)} disabled={!canRemove} className="no-print ca-del" title="Удалить"
+        style={{ width: 30, height: 30, borderRadius: '50%', border: 'none', background: 'transparent',
+          color: 'var(--ink-32)', opacity: canRemove ? 1 : 0.3, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3l9 9M12 3l-9 9"/></svg>
+      </button>
+    </div>
+  );
+}
+function Activities({ state, setActivity, addActivity, removeActivity }) {
+  return (
+    <section style={{ marginTop: 52 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, margin: '0 0 6px' }}>
+        <h2 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em' }}>Другие активности</h2>
+        <button onClick={addActivity} className="no-print"
+          style={{ border: 'none', background: 'var(--ink)', color: 'var(--lime)', borderRadius: 999,
+            padding: '10px 18px', fontSize: 14, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7 }}>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M7 2v10M2 7h10"/></svg>
+          Добавить активность
+        </button>
+      </div>
+      <p style={{ margin: '0 0 18px', fontSize: 15, fontWeight: 600, color: 'var(--ink-50)' }}>Растяжка, ОФП, плавание, велосипед — что угодно помимо беговых тренировок.</p>
+      <div className="meta-label cross-head" style={{ display: 'grid', gridTemplateColumns: 'minmax(160px,1.4fr) 140px 120px minmax(170px,1.2fr) 30px',
+        gap: 12, alignItems: 'center', padding: '0 18px 10px', fontSize: 11, color: 'var(--ink-32)' }}>
+        <span>Активность</span><span>Дата</span><span>Время</span><span>Самочувствие (RPE)</span><span></span>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {state.activities.map((a, i) => (
+          <ActivityRow key={a.id != null ? a.id : i} i={i} a={a} setActivity={setActivity} removeActivity={removeActivity} canRemove={state.activities.length > 1} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* ───────────── PDF report — real vector document via jsPDF + autoTable ───────────── */
+// jsPDF's built-in fonts have no Cyrillic, so we embed Roboto (regular + bold).
+// Fonts are fetched once and cached as base64; we kick the load off at parse time so
+// the button click stays inside the user gesture (matters for iOS download/open).
+const PDF_FONT = { regular: null, bold: null, loading: null, failed: false };
+const PDF_FONT_URLS = {
+  regular: 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/roboto@0.2.3/Roboto_400Regular.ttf',
+  bold: 'https://cdn.jsdelivr.net/npm/@expo-google-fonts/roboto@0.2.3/Roboto_700Bold.ttf',
+};
+function abToB64(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = ''; const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  return btoa(bin);
+}
+function loadPdfFonts() {
+  if (PDF_FONT.loading) return PDF_FONT.loading;
+  PDF_FONT.loading = Promise.all([
+    fetch(PDF_FONT_URLS.regular).then((r) => r.arrayBuffer()),
+    fetch(PDF_FONT_URLS.bold).then((r) => r.arrayBuffer()),
+  ]).then(([r, b]) => {
+    PDF_FONT.regular = abToB64(r);
+    PDF_FONT.bold = abToB64(b);
+  }).catch((e) => {
+    PDF_FONT.failed = true;
+    console.warn('[tracker] PDF font load failed — falling back to built-in font:', e);
+  });
+  return PDF_FONT.loading;
+}
+try { loadPdfFonts(); } catch (e) {}
+
+function pdfDmy(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso); if (isNaN(d)) return '—';
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}`;
+}
+
+const INK_RGB = [21, 21, 21];
+const LIME_RGB = [208, 255, 108];
+const LINE_RGB = [232, 232, 226];
+const MUTE_RGB = [140, 140, 134];
+
+function buildAndSavePDF(jsPDF, state, stats) {
+  const doc = new jsPDF('p', 'mm', 'a4');
+
+  // register embedded Cyrillic font when available
+  const FONT = 'report';
+  let hasFont = false;
+  if (PDF_FONT.regular && PDF_FONT.bold) {
+    try {
+      doc.addFileToVFS('Roboto-Regular.ttf', PDF_FONT.regular);
+      doc.addFont('Roboto-Regular.ttf', FONT, 'normal');
+      doc.addFileToVFS('Roboto-Bold.ttf', PDF_FONT.bold);
+      doc.addFont('Roboto-Bold.ttf', FONT, 'bold');
+      hasFont = true;
+    } catch (e) { console.warn('[tracker] font register failed:', e); }
+  }
+  const font = hasFont ? FONT : 'helvetica';
+  const setFont = (style) => doc.setFont(font, style);
+
+  const M = 14; // page margins (mm) — all sides
+  const pageW = doc.internal.pageSize.getWidth();   // 210
+  const pageH = doc.internal.pageSize.getHeight();  // 297
+  const contentW = pageW - M * 2;                   // 182
+  let y = M;
+
+  /* ── header ── */
+  setFont('bold'); doc.setFontSize(9); doc.setTextColor(...MUTE_RGB);
+  doc.text('IRNBY RUNNING CLUB', M, y + 1, { charSpace: 0.4 });
+  y += 8;
+  setFont('bold'); doc.setFontSize(24); doc.setTextColor(...INK_RGB);
+  doc.text('Трекер тренировок', M, y);
+  y += 7;
+  setFont('normal'); doc.setFontSize(10.5); doc.setTextColor(90, 90, 86);
+  doc.text('Отчет сформирован: ' + pdfDmy(todayISO()), M, y);
+  y += 4;
+  doc.setDrawColor(...LIME_RGB); doc.setLineWidth(1.4);
+  doc.line(M, y, M + contentW, y);
+  y += 8;
+
+  const tableBase = {
+    margin: { left: M, right: M, top: M, bottom: M },
+    styles: { font, fontSize: 10, cellPadding: 2.6, textColor: INK_RGB, lineColor: LINE_RGB, lineWidth: 0.2, overflow: 'linebreak', valign: 'middle' },
+    headStyles: { font, fontStyle: 'bold', fillColor: LIME_RGB, textColor: INK_RGB, lineColor: LINE_RGB, lineWidth: 0.2 },
+    alternateRowStyles: { fillColor: [248, 248, 244] },
+    theme: 'grid',
+  };
+
+  const sectionTitle = (txt) => {
+    if (y > pageH - M - 22) { doc.addPage(); y = M; }
+    setFont('bold'); doc.setFontSize(14); doc.setTextColor(...INK_RGB);
+    doc.text(txt, M, y);
+    y += 3;
+  };
+
+  /* ── main metrics (2-col table) ── */
+  const km = stats.totalKm;
+  const metrics = [
+    ['Старт марафона', pdfDmy(state.raceDate)],
+    ['Прогресс (выполнено / всего)', stats.total ? `${stats.doneCount} / ${stats.total}` : '—'],
+    ['Процент выполнения', stats.total ? `${stats.pct}%` : '—'],
+    ['Общая дистанция', km ? `${round1(km)} км` : '—'],
+    ['Общее время', stats.totalSec ? fmtDuration(stats.totalSec) : '—'],
+    ['Средний темп', stats.avgPace ? `${fmtPace(stats.avgPace)} /км` : '—'],
+    ['Среднее самочувствие (RPE)', stats.avgRpe != null ? String(stats.avgRpe) : '—'],
+  ];
+  sectionTitle('Основные показатели');
+  doc.autoTable({
+    ...tableBase,
+    startY: y,
+    head: [['Показатель', 'Значение']],
+    body: metrics,
+    columnStyles: {
+      0: { cellWidth: contentW * 0.58, fontStyle: 'bold' },
+      1: { cellWidth: contentW * 0.42, halign: 'right' },
+    },
+  });
+  y = doc.lastAutoTable.finalY + 9;
+
+  /* ── weeks summary ── */
+  const weekRows = state.weeks.map((w, wi) => {
+    let done = 0, wkm = 0, sec = 0;
+    w.items.forEach((t) => {
+      if (t.done) done++;
+      const k = num(t.km), s = parseTime(t.time);
+      if (k) wkm += k; if (s) sec += s;
+    });
+    return [
+      `Неделя ${wi + 1}`,
+      `${done} / ${w.items.length}`,
+      wkm ? `${round1(wkm)} км` : '—',
+      sec ? fmtDuration(sec) : '—',
+    ];
+  });
+  sectionTitle('Сводка по неделям');
+  doc.autoTable({
+    ...tableBase,
+    startY: y,
+    head: [['Неделя', 'Выполнено', 'Дистанция', 'Время']],
+    body: weekRows.length ? weekRows : [['Недель пока нет', '—', '—', '—']],
+    columnStyles: {
+      0: { cellWidth: 50, fontStyle: 'bold' },
+      1: { cellWidth: 44, halign: 'right' },
+      2: { cellWidth: 44, halign: 'right' },
+      3: { cellWidth: 44, halign: 'right' },
+    },
+  });
+  y = doc.lastAutoTable.finalY + 9;
+
+  /* ── trainings list ── */
+  const trainRows = []; let n = 0;
+  state.weeks.forEach((w, wi) => {
+    w.items.forEach((t) => {
+      n++;
+      const k = num(t.km), sec = parseTime(t.time);
+      trainRows.push([
+        String(n),
+        String(wi + 1),
+        pdfDmy(t.date),
+        k ? `${round1(k)} км` : '—',
+        sec ? fmtDuration(sec) : '—',
+        t.rpe ? `${t.rpe} · ${rpeLabel(t.rpe) || ''}`.trim() : '—',
+        t.done ? 'Выполнена' : 'Не выполнена',
+      ]);
+    });
+  });
+  sectionTitle('Список тренировок');
+  doc.autoTable({
+    ...tableBase,
+    startY: y,
+    head: [['№', 'Неделя', 'Дата', 'Дистанция', 'Время', 'RPE', 'Статус']],
+    body: trainRows.length ? trainRows : [['—', '—', '—', '—', '—', '—', 'Тренировок пока нет']],
+    styles: { ...tableBase.styles, fontSize: 9, cellPadding: 2.2 },
+    columnStyles: {
+      0: { cellWidth: 12, halign: 'right' },
+      1: { cellWidth: 18, halign: 'right' },
+      2: { cellWidth: 28 },
+      3: { cellWidth: 26, halign: 'right' },
+      4: { cellWidth: 24, halign: 'right' },
+      5: { cellWidth: 36 },
+      6: { cellWidth: 38 },
+    },
+    didParseCell: (data) => {
+      if (data.section === 'body' && data.column.index === 6) {
+        const done = data.cell.raw === 'Выполнена';
+        data.cell.styles.fontStyle = 'bold';
+        data.cell.styles.textColor = done ? INK_RGB : MUTE_RGB;
+      }
+    },
+  });
+
+  /* ── footer note on the last page ── */
+  setFont('normal'); doc.setFontSize(8.5); doc.setTextColor(...MUTE_RGB);
+  doc.text('2026 · IRNBY Running Club · Трекер марафона', M, pageH - 8);
+
+  const filename = `irnby-training-report-${todayISO()}.pdf`;
+  const isIOS = /iP(ad|hone|od)/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS) {
+    // iOS Safari blocks the silent <a download> trick — open the PDF so the user can save/share.
+    try { window.open(doc.output('bloburl'), '_blank'); }
+    catch (e) { doc.save(filename); }
+  } else {
+    doc.save(filename);
+  }
+}
+
+function downloadReportPDF(state, stats) {
+  const lib = window.jspdf;
+  if (!lib || !lib.jsPDF || typeof lib.jsPDF !== 'function') {
+    alert('Генератор PDF ещё загружается — попробуйте ещё раз через секунду.');
+    return Promise.resolve();
+  }
+  // If the embedded font is already cached, build synchronously so the iOS
+  // download/open happens inside the click gesture.
+  if (PDF_FONT.regular && PDF_FONT.bold) {
+    try { buildAndSavePDF(lib.jsPDF, state, stats); }
+    catch (e) { console.warn('[tracker] pdf error:', e); alert('Не удалось сформировать PDF. Попробуйте ещё раз.'); }
+    return Promise.resolve();
+  }
+  // Otherwise wait for the font (first use) and then build.
+  return loadPdfFonts().then(() => {
+    try { buildAndSavePDF(lib.jsPDF, state, stats); }
+    catch (e) { console.warn('[tracker] pdf error:', e); alert('Не удалось сформировать PDF. Попробуйте ещё раз.'); }
+  });
+}
+
+function PdfButton({ state, stats }) {
+  const [busy, setBusy] = useState(false);
+  const onClick = () => {
+    if (busy) return;
+    setBusy(true);
+    Promise.resolve(downloadReportPDF(state, stats)).then(() => setBusy(false), () => setBusy(false));
+  };
+  return (
+    <button className="pdf-btn no-print" onClick={onClick} disabled={busy} title="Сформировать и скачать PDF-отчет">
+      {busy ? (
+        <>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+            <path d="M12 3a9 9 0 1 0 9 9" style={{ transformOrigin: 'center', animation: 'pdfSpin .8s linear infinite' }} />
+          </svg>
+          Готовим PDF…
+        </>
+      ) : (
+        <>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3v12M7 11l5 4 5-4" /><path d="M5 20h14" />
+          </svg>
+          Скачать отчет PDF
+        </>
+      )}
+    </button>
+  );
+}
+
+/* ───────────── app ───────────── */
+function App() {
+  const tr = useTracker();
+  const { state, set, setTraining, addTraining, removeTraining, addWeek, removeWeek, setActivity, addActivity, removeActivity, reset } = tr;
+  const stats = computeStats(state);
+  const layoutProps = { state, setTraining, addTraining, removeTraining, addWeek, removeWeek };
+  return (
+    <div className="app">
+      <Header state={state} set={set} />
+      <Summary stats={stats} />
+
+      <div className="tm-head">
+        <h2 className="tm-title">Тренировки марафона</h2>
+        <div className="tm-controls">
+          <PdfButton state={state} stats={stats} />
+          <div className="tm-switch"><LayoutSwitch value={state.layout} onChange={(v) => set({ layout: v })} /></div>
+        </div>
+      </div>
+
+      {state.layout === 'list' && <ListLayout {...layoutProps} />}
+      {state.layout === 'weeks' && <WeeksLayout {...layoutProps} />}
+      {state.layout === 'dash' && <DashLayout state={state} setTraining={setTraining} stats={stats} />}
+
+      <Activities state={state} setActivity={setActivity} addActivity={addActivity} removeActivity={removeActivity} />
+
+      <footer style={{ marginTop: 56, display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+        gap: 16, paddingTop: 22, borderTop: '1px solid var(--ink-16)', flexWrap: 'wrap' }}>
+        <MetaRow style={{ flex: 1, minWidth: 200 }}><span>2026 · IRNBY Running Club</span></MetaRow>
+        <button onClick={reset} className="no-print"
+          style={{ border: 'none', background: 'transparent', color: 'var(--ink-50)', fontSize: 13, fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3 }}>
+          Сбросить прогресс
+        </button>
+      </footer>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+
+</script>
+
+<script>
+window.addEventListener('load', function () {
+  // Babel compiles the app at runtime; on a cold/slow device this can take a few
+  // seconds. Poll until React mounts and only surface the error screen if it never does.
+  var tries = 0;
+  var iv = setInterval(function () {
+    var root = document.getElementById('root');
+    if (root && root.children.length > 0) { clearInterval(iv); return; }
+    if (++tries >= 24) {
+      clearInterval(iv);
+      if (window.__fatal) window.__fatal('root empty after load');
+    }
+  }, 500);
+});
+(function () {
+  try {
+    var standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    if (standalone) return;
+    if (localStorage.getItem('irnby-install-hint-dismissed')) return;
+    var ua = navigator.userAgent || '';
+    if (!/iPhone|iPad|iPod|Android/.test(ua)) return;
+    var hint = document.getElementById('installHint');
+    document.getElementById('installText').textContent = /iPhone|iPad|iPod/.test(ua)
+      ? 'Чтобы открывать в один тап: «Поделиться» → «На экран «Домой»».'
+      : 'Чтобы открывать в один тап: меню ⋮ → «Добавить на главный экран».';
+    setTimeout(function () { hint.classList.add('show'); }, 1200);
+    document.getElementById('installClose').addEventListener('click', function () {
+      hint.classList.remove('show');
+      try { localStorage.setItem('irnby-install-hint-dismissed', '1'); } catch (e) {}
+    });
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
